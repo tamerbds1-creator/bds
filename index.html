@@ -130,6 +130,7 @@ tr.is-today td{background:var(--surface2);font-weight:700}
 .empty{text-align:center;color:var(--muted);padding:18px 8px;font-size:14px}
 
 .find{border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--sc) 14%,var(--surface));border-inline-start:5px solid var(--sc);display:flex;flex-direction:column;gap:6px}
+.find .run{font-weight:700;font-size:16px}
 .find .verdict{font-family:var(--f-display);font-size:24px;font-weight:700;color:var(--sc)}
 /* tabs */
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -282,7 +283,7 @@ function vHome(){
   h+=`<section class="card today" style="${scv(s)};--sc:var(${T[s].c})">
     <div class="lbl">${fmt(t,{weekday:"long",day:"numeric",month:"long"})} · ${hij(t)}</div>
     <div class="shift">${FULL(s)}</div>
-    <div class="hours">${T[s].hrs}</div>
+    <div class="hours">${T[s].hrs}${runText(t)?" · "+runText(t):""}</div>
     <div class="meta"><span class="pill">صباحي: ${c.first.map(CN).join("، ")||"—"}</span><span class="pill">ليلي: ${c.third.map(CN).join("، ")||"—"}</span>${hol?`<span class="pill">🇪🇬 ${esc(hol)}</span>`:""}</div>
     <div class="count">${nextShiftInfo()}</div></section>`;
   h+=`<section class="card"><h2>اعرف يومك</h2>
@@ -307,10 +308,15 @@ function findResult(){
   const rel=d===0?"النهارده":d===1?"بكرة":d===-1?"امبارح":d>0?`بعد ${ar(d)} يوم`:`من ${ar(-d)} يوم`;
   return`<div class="find" style="${scv(s)}"><div class="small muted">${fmt(n,{weekday:"long",day:"numeric",month:"long",year:"numeric"})} · ${rel}<br>${hij(n)}</div>
    <div class="verdict">${d<0?(w?"كنت شغال":"كنت إجازة"):(w?"هتكون شغال":"هتكون إجازة")}</div>
+   ${runText(n)?`<div class="run">${runText(n)}</div>`:""}
    <div><span class="tag">${FULL(s)}</span> <span class="small muted">${T[s].hrs}</span></div>
    <div class="small muted">صباحي ${c.first.map(CN).join("")} · ليلي ${c.third.map(CN).join("")}${HOL[k]?" · "+esc(HOL[k]):""}${o.h?" · أوفرتايم "+ar(o.h)+" س":""}${aps.length?" · "+ar(aps.length)+" موعد":""}</div>
    ${HOL[k]&&w?`<div class="small" style="color:var(--hol)">اليوم ده إجازة رسمية بس ورديتك شغال.</div>`:""}
    <div><button class="btn small" type="button" data-day="${n}">افتح اليوم وعدّله</button></div></div>`}
+const ORD=["الأول","التاني","التالت","الرابع","الخامس","السادس","السابع","التامن"];
+function runInfo(n){const s=shiftOf(n);let a=0,b=0;while(a<14&&shiftOf(n-a-1)===s)a++;while(b<14&&shiftOf(n+b+1)===s)b++;return{i:a+1,len:a+b+1,s}}
+function runText(n){const r=runInfo(n);if(r.len<2)return r.s==="exit"?"يوم الخروج بعد آخر ثرد":"";
+  const nm=r.s==="off"?"إجازة":N(r.s);return`اليوم ${ORD[r.i-1]||ar(r.i)} من ${r.len===2?"يومين":ar(r.len)+" أيام"} ${nm}${r.i===r.len?" · آخر يوم":r.i===1?" · أول يوم":""}`}
 function dayBadges(k){let b="";if(HOL[k])b+="<b></b>";if(S.ot[k]&&S.ot[k].h)b+='<b class="ot"></b>';if(S.appts.some(a=>a.date===k))b+='<b class="ap"></b>';return b?`<span class="dots">${b}</span>`:""}
 function monthGrid(){
   const first=dn(UI.y,UI.m,1),last=dn(UI.y,UI.m,daysIn(UI.y,UI.m)),start=first-col(first),end=last+(6-col(last)),t=nowN();
@@ -414,7 +420,7 @@ function closeSheet(){layer.innerHTML=""}
 function daySheet(n){
   const k=key(n),b=base(n,S.crew),cur=S.ov[k]||"auto",o=S.ot[k]||{},c=crewsOn(n),aps=S.appts.filter(a=>a.date===k);
   openSheet(`<div><h2>${fmt(n,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</h2><div class="small muted">${hij(n)}${HOL[k]?" · "+esc(HOL[k]):""}</div></div>
-   <div class="row small"><span class="tag" style="${scv("first")}">صباحي ${c.first.map(CS).join("")}</span><span class="tag" style="${scv("third")}">ليلي ${c.third.map(CS).join("")}</span><span class="muted">حسب الجدول ورديتك: ${N(b)}</span></div>
+   <div class="row small"><span class="tag" style="${scv("first")}">صباحي ${c.first.map(CS).join("")}</span><span class="tag" style="${scv("third")}">ليلي ${c.third.map(CS).join("")}</span><span class="muted">حسب الجدول ورديتك: ${N(b)}</span></div>${runText(n)?`<div><b>${runText(n)}</b></div>`:""}
    <div><h3>تبديل الوردية لليوم ده بس</h3></div>
    <div class="opts"><button type="button" data-ov="auto" data-n="${n}" style="${scv(b)}" aria-pressed="${cur==="auto"}">تلقائي</button>${["third","first","off","annual"].map(t=>`<button type="button" data-ov="${t}" data-n="${n}" style="${scv(t)}" aria-pressed="${cur===t}">${N(t)}</button>`).join("")}</div>
    <form id="otF" data-n="${n}" class="row"><label class="f"><span>ساعات أوفرتايم</span><input type="number" inputmode="decimal" step="0.5" id="otH" value="${o.h||""}" placeholder="٠"></label>
