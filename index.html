@@ -1,6 +1,18 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17202B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="تقويمي">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>تقويمي</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;700&display=swap">
 <style>
@@ -137,6 +149,9 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
 img.export{border-radius:12px;border:1px solid var(--line);max-height:60vh;align-self:center;width:auto}
 @media (prefers-reduced-motion: no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.6}}}
 </style>
+</head>
+<body>
+
 
 <header class="top"><div class="wrap">
   <div class="brand"><i aria-hidden="true"></i>تقويمي</div>
@@ -199,28 +214,7 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))||defaults()}catch(e){S=defaults()}
 S=Object.assign(defaults(),S);
 if(!S.configured)S.anchor=BASE_ANCHOR;
-function save(){S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}schedPush()}
-
-/* ---------- Supabase cloud sync ---------- */
-let CL={url:"",key:"",code:"",last:""};
-try{CL=Object.assign(CL,JSON.parse(localStorage.getItem(KEY+".cloud"))||{})}catch(e){}
-const clOn=()=>!!(CL.url&&CL.key&&CL.code);
-function clSave(){try{localStorage.setItem(KEY+".cloud",JSON.stringify(CL))}catch(e){}}
-function clHdr(){return{apikey:CL.key,Authorization:"Bearer "+CL.key,"Content-Type":"application/json","x-sync-code":CL.code}}
-function clBase(){return CL.url.replace(/\/+$/,"")+"/rest/v1/taqweemi_sync"}
-let pushT=null;
-function schedPush(){if(!clOn())return;clearTimeout(pushT);pushT=setTimeout(()=>cloudPush().catch(()=>{}),1500)}
-async function cloudPush(){if(!clOn())return false;
-  const r=await fetch(clBase()+"?on_conflict=id",{method:"POST",headers:Object.assign(clHdr(),{Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:CL.code,data:S,updated_at:new Date().toISOString()})});
-  if(!r.ok)throw new Error(r.status+" "+(await r.text()));CL.last=new Date().toISOString();clSave();return true}
-async function cloudPull(force){if(!clOn())return false;
-  const r=await fetch(clBase()+"?id=eq."+encodeURIComponent(CL.code)+"&select=data",{headers:clHdr()});
-  if(!r.ok)throw new Error(r.status+" "+(await r.text()));
-  const rows=await r.json();if(!rows.length||!rows[0].data)return false;const d=rows[0].data;
-  if(!force&&(d.updatedAt||0)<=(S.updatedAt||0))return false;
-  S=Object.assign(defaults(),d);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-  CL.last=new Date().toISOString();clSave();applyTheme();render();return true}
-function newCode(){const a=new Uint8Array(18);crypto.getRandomValues(a);return Array.from(a,b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("")}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 /* ---------- shift logic ---------- */
 function base(n,crew){return CYCLE[mod(n-fromKey(S.anchor)-CREW_SHIFT[crew],12)]}
@@ -384,14 +378,7 @@ function vSettings(){
   <section class="card"><h2>كلمة سر كشف الأطقم</h2><form id="passF" class="row"><label class="f"><span>${S.pass?"كلمة سر جديدة (سيبها فاضية للإلغاء)":"كلمة السر"}</span><input type="password" id="passIn" autocomplete="new-password"></label><button class="btn" type="submit">احفظ</button></form></section>
   <section class="card"><h2>تصدير ومشاركة</h2><p class="small muted">بيتعمل للشهر المعروض في التقويم: ${fmt(dn(UI.y,UI.m,1),{month:"long",year:"numeric"})}.</p>
    <div class="row"><button class="btn" data-act="img" type="button">صورة الشهر لخلفية القفل</button><button class="btn" data-act="share" type="button">مشاركة الجدول كنص</button></div></section>
-  <section class="card"><h2>المزامنة مع Supabase</h2><p class="small muted">${clOn()?`متوصل ✓ ${CL.last?"· آخر مزامنة "+esc(new Date(CL.last).toLocaleString("ar-EG")):""}`:"بياناتك هتتحفظ أونلاين وتفتحها من أي جهاز بنفس كود المزامنة."}</p>
-   <form id="cloudF"><label class="f"><span>Project URL</span><input id="cUrl" dir="ltr" placeholder="https://xxxx.supabase.co" value="${esc(CL.url)}"></label>
-   <label class="f"><span>anon public key</span><input id="cKey" dir="ltr" value="${esc(CL.key)}"></label>
-   <label class="f"><span>كود المزامنة (نفس الكود على كل أجهزتك — خليه سر)</span><input id="cCode" dir="ltr" value="${esc(CL.code)}"></label>
-   <div class="row"><button class="btn" data-act="genCode" type="button">كود جديد</button><button class="btn pri" type="submit">اتصل وارفع</button></div></form>
-   ${clOn()?`<div class="row"><button class="btn" data-act="cPull" type="button">نزّل من السحابة</button><button class="btn" data-act="cPush" type="button">ارفع دلوقتي</button><button class="btn danger" data-act="cOff" type="button">افصل</button></div>`:""}
-   <p class="small muted" id="cMsg"></p></section>
-  <section class="card"><h2>نسخة احتياطية</h2><p class="small muted">خد نسخة JSON من وقت للتاني.</p>
+  <section class="card"><h2>نسخة احتياطية</h2><p class="small muted">بياناتك محفوظة على الجهاز ده بس. خد نسخة JSON من وقت للتاني.</p>
    <div class="row"><button class="btn" data-act="backup" type="button">نسخة احتياطية</button><button class="btn" data-act="restore" type="button">استعادة</button><button class="btn danger" data-act="reset" type="button">مسح كل البيانات</button></div></section>
   <section class="card"><h3>المظهر</h3><div class="seg" role="group" aria-label="المظهر">${[["","تلقائي"],["light","فاتح"],["dark","غامق"]].map(([v,l])=>`<button type="button" data-act="theme" data-v="${v}" aria-pressed="${(S.theme||"")===v}">${l}</button>`).join("")}</div>
   <p class="small muted">مواعيد الأعياد الدينية تقريبية وممكن تتغير يوم حسب الرؤية.</p></section>`;
@@ -486,10 +473,6 @@ document.addEventListener("click",async e=>{
   if(a==="crew"){if(S.crew!==el.dataset.v)S.ov={};S.crew=el.dataset.v;S.configured=true;save();render();toast(`بقيت طاقم ${S.crew}`);return}
   if(a==="theme"){S.theme=el.dataset.v;save();applyTheme();render();return}
   if(a==="notif"){try{await Notification.requestPermission()}catch(x){}render();return}
-  if(a==="genCode"){$("#cCode").value=newCode();return}
-  if(a==="cPull"){try{toast(await cloudPull(true)?"اتنزلت البيانات ✓":"مفيش بيانات على السحابة")}catch(x){$("#cMsg").textContent="خطأ: "+x.message}return}
-  if(a==="cPush"){try{await cloudPush();render();toast("اترفعت ✓")}catch(x){$("#cMsg").textContent="خطأ: "+x.message}return}
-  if(a==="cOff"){CL={url:"",key:"",code:"",last:""};clSave();render();toast("اتفصلت المزامنة");return}
   if(a==="cancelEdit"){UI.editId=null;render();return}
   if(a==="img"){const url=monthImage();openSheet(`<h2>صورة الشهر</h2><img class="export" src="${url}" alt="جدول الشهر"><p class="small muted">اضغط مطولًا على الصورة واختار "حفظ الصورة"، وبعدين حطها خلفية لشاشة القفل.</p><div class="row"><button class="btn pri" data-act="dlimg" type="button">تنزيل</button><button class="btn" data-act="close" type="button">قفل</button></div>`);layer.dataset.img=url;return}
   if(a==="dlimg"){dl(`taqweemi-${UI.y}-${UI.m+1}.png`,layer.dataset.img);return}
@@ -519,19 +502,17 @@ document.addEventListener("submit",async e=>{
     if(!h&&!note)delete S.ot[k];else S.ot[k]={h,amt:amt===""?null:Number(amt),note};save();closeSheet();render();toast("اتحفظ");return}
   if(f.id==="apptF"){const o={title:$("#apTitle").value.trim(),date:$("#apDate").value,time:$("#apTime").value,before:Number($("#apBefore").value),fired:false};if(!o.title)return;
     if(UI.editId){Object.assign(S.appts.find(a=>a.id===UI.editId),o);UI.editId=null}else S.appts.push(Object.assign({id:Date.now().toString(36)},o));save();render();toast("اتحفظ الموعد ✓");return}
-  if(f.id==="cloudF"){CL.url=$("#cUrl").value.trim();CL.key=$("#cKey").value.trim();CL.code=$("#cCode").value.trim();
-    if(!CL.url||!CL.key||CL.code.length<12){$("#cMsg").textContent="املأ الخانات، والكود لازم ١٢ حرف على الأقل (دوس كود جديد).";return}
-    clSave();$("#cMsg").textContent="جاري الاتصال…";
-    try{if(!await cloudPull(false))await cloudPush();render();toast("المزامنة شغالة ✓")}catch(x){$("#cMsg").textContent="ماتصلش: "+x.message}return}
   if(f.id==="passF"){const v=$("#passIn").value;S.pass=v?await sha(v):"";UI.unlocked=false;save();render();toast(v?"اتحفظت كلمة السر":"اتشالت كلمة السر");return}
   if(f.id==="unlockF"){if(await sha($("#unlockPw").value)===S.pass){UI.unlocked=true;render()}else $("#unlockErr").textContent="كلمة السر غلط، جرب تاني.";return}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){cloudPull(false).catch(()=>{});checkReminders();if(UI.tab==="home")render()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkReminders();if(UI.tab==="home")render()}});
 
-applyTheme();render();checkReminders();cloudPull(false).catch(()=>{});
+applyTheme();render();checkReminders();
 setInterval(()=>{if(UI.tab==="home"&&!layer.innerHTML)render()},60000);
 })();
 </script>
 
-</body></html>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
+</body>
+</html>
